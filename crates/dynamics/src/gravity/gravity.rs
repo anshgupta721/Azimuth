@@ -107,12 +107,12 @@ impl SphericalHarmonics {
                 d2v_dphidlambda += rn * mf * cs_dl * leg.dp[n][m];
                 d2v_dlambdalambda += rn * mf * mf * cs * leg.p[n][m];
                 (sin_ml, cos_ml) = (
-                sin_ml * cos_lam + cos_ml * sin_lam,
-                cos_ml * cos_lam - sin_ml * sin_lam,
-            );
+                    sin_ml * cos_lam + cos_ml * sin_lam,
+                    cos_ml * cos_lam - sin_ml * sin_lam,
+                );
+            }
+            rn *= q;
         }
-        rn *= q;
-    }
 
         let dv_dr = -mu / (r * r) * dv_dr;
         let dv_dphi = mu / r * dv_dphi;
@@ -215,8 +215,8 @@ impl SphericalHarmonics {
                     out.set_column(idx_s(n, m), &col_s);
                 }
                 (sin_ml, cos_ml) = (
-                sin_ml * cos_lam + cos_ml * sin_lam,
-                cos_ml * cos_lam - sin_ml * sin_lam,
+                    sin_ml * cos_lam + cos_ml * sin_lam,
+                    cos_ml * cos_lam - sin_ml * sin_lam,
                 );
             }
             rn *= q;
