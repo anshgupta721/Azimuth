@@ -29,7 +29,7 @@ pub struct PointMass {
 impl GravityField for PointMass {
     fn acceleration(&self, pos_body_fixed: SVector<f64, 3>) -> SVector<f64, 3> {
         let r = pos_body_fixed.norm();
-        let common = -self.mu / r.powf(3.0);
+        let common = -self.mu / (r * r * r);
         pos_body_fixed * common
     }
 
@@ -86,10 +86,11 @@ impl SphericalHarmonics {
         let mut d2v_dphidlambda = 0.0;
         let mut d2v_dlambdalambda = 0.0;
 
+        let q = self.r_ref / r;
+        let mut rn = 1.0;
         for n in 0..=coeffs.degree() {
-            let rn = (self.r_ref / r).powi(n as i32);
+            let (mut sin_ml, mut cos_ml) = (0.0_f64, 1.0_f64);
             for m in 0..=n {
-                let (sin_ml, cos_ml) = (m as f64 * lambda).sin_cos();
                 let cs = coeffs.get_c(n, m) * cos_ml + coeffs.get_s(n, m) * sin_ml;
                 let cs_dl = -coeffs.get_c(n, m) * sin_ml + coeffs.get_s(n, m) * cos_ml;
 
@@ -105,8 +106,13 @@ impl SphericalHarmonics {
                 d2v_dphiphi += rn * cs * leg.d2p[n][m];
                 d2v_dphidlambda += rn * mf * cs_dl * leg.dp[n][m];
                 d2v_dlambdalambda += rn * mf * mf * cs * leg.p[n][m];
-            }
+                (sin_ml, cos_ml) = (
+                sin_ml * cos_lam + cos_ml * sin_lam,
+                cos_ml * cos_lam - sin_ml * sin_lam,
+            );
         }
+        rn *= q;
+    }
 
         let dv_dr = -mu / (r * r) * dv_dr;
         let dv_dphi = mu / r * dv_dphi;
@@ -179,35 +185,41 @@ impl SphericalHarmonics {
         let rot = SMatrix::<f64, 3, 3>::from_columns(&[e_r, e_phi, e_lam]);
 
         let mut out = SMatrix::<f64, 3, P>::zeros();
+        let q = self.r_ref / r;
+        let mut rn = q * q;
         for n in 2..=self.degree {
-            let rn = (self.r_ref / r).powi(n as i32);
             let nf = n as f64;
+            let (mut sin_ml, mut cos_ml) = (0.0_f64, 1.0_f64);
             for m in 0..=n {
                 let mf = m as f64;
-                let (sin_ml, cos_ml) = (m as f64 * lambda).sin_cos();
 
                 let dv_dr = -mu / (r * r) * rn * (nf + 1.0) * leg.p[n][m];
                 let dv_dphi = mu / (r * r) * rn * leg.dp[n][m];
                 let dv_dlambda = mu / (r * r * cos_phi) * rn * mf * leg.p[n][m];
 
-                let dCnm_dv_dr = dv_dr * cos_ml;
-                let dSnm_dv_dr = dv_dr * sin_ml;
+                let dcnm_dv_dr = dv_dr * cos_ml;
+                let dsnm_dv_dr = dv_dr * sin_ml;
 
-                let dCnm_dv_phi = dv_dphi * cos_ml;
-                let dSnm_dv_dphi = dv_dphi * sin_ml;
+                let dcnm_dv_phi = dv_dphi * cos_ml;
+                let dsnm_dv_dphi = dv_dphi * sin_ml;
 
-                let dCnm_dv_dlambda = -dv_dlambda * sin_ml;
-                let dSnm_dv_dlambda = dv_dlambda * cos_ml;
+                let dcnm_dv_dlambda = -dv_dlambda * sin_ml;
+                let dsnm_dv_dlambda = dv_dlambda * cos_ml;
 
                 let col_c: SVector<f64, 3> =
-                    rot * SVector::<f64, 3>::new(dCnm_dv_dr, dCnm_dv_phi, dCnm_dv_dlambda);
+                    rot * SVector::<f64, 3>::new(dcnm_dv_dr, dcnm_dv_phi, dcnm_dv_dlambda);
                 out.set_column(idx_c(n, m), &col_c);
                 if m > 0 {
                     let col_s: SVector<f64, 3> =
-                        rot * SVector::<f64, 3>::new(dSnm_dv_dr, dSnm_dv_dphi, dSnm_dv_dlambda);
+                        rot * SVector::<f64, 3>::new(dsnm_dv_dr, dsnm_dv_dphi, dsnm_dv_dlambda);
                     out.set_column(idx_s(n, m), &col_s);
                 }
+                (sin_ml, cos_ml) = (
+                sin_ml * cos_lam + cos_ml * sin_lam,
+                cos_ml * cos_lam - sin_ml * sin_lam,
+                );
             }
+            rn *= q;
         }
         out
     }
