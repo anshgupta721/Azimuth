@@ -1,7 +1,7 @@
 use nalgebra::SVector;
 
-pub fn rk4<const NX: usize>(
-    f: &dyn Fn(f64, SVector<f64, NX>) -> SVector<f64, NX>,
+pub fn rk4<const NX: usize, F: Fn(f64, SVector<f64, NX>) -> SVector<f64, NX> + ?Sized>(
+    f: &F,
     t: f64,
     dt: f64,
     x: SVector<f64, NX>,
