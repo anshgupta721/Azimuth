@@ -56,7 +56,12 @@ impl SphericalHarmonics {
         (r, phi, lambda)
     }
 
-    pub fn acceleration(&self, pos_body_fixed: SVector<f64, 3>, mu: f64, coeffs: &HarmonicCoeffs) -> SVector<f64, 3> {
+    pub fn acceleration(
+        &self,
+        pos_body_fixed: SVector<f64, 3>,
+        mu: f64,
+        coeffs: &HarmonicCoeffs,
+    ) -> SVector<f64, 3> {
         assert_eq!(
             coeffs.degree(),
             self.degree,
@@ -73,8 +78,6 @@ impl SphericalHarmonics {
         let mut dv_dr = 0.0;
         let mut dv_dphi = 0.0;
         let mut dv_dlambda = 0.0;
-
-
 
         let q = self.r_ref / r;
         let mut rn = 1.0;
@@ -110,7 +113,6 @@ impl SphericalHarmonics {
         let ax = (a_r * cos_phi - a_phi * sin_phi) * cos_lam - a_lambda * sin_lam;
         let ay = (a_r * cos_phi - a_phi * sin_phi) * sin_lam + a_lambda * cos_lam;
         let az = a_r * sin_phi + a_phi * cos_phi;
-
 
         [ax, ay, az].into()
     }
