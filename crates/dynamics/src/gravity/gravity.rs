@@ -56,6 +56,65 @@ impl SphericalHarmonics {
         (r, phi, lambda)
     }
 
+    pub fn acceleration(&self, pos_body_fixed: SVector<f64, 3>, mu: f64, coeffs: &HarmonicCoeffs) -> SVector<f64, 3> {
+        assert_eq!(
+            coeffs.degree(),
+            self.degree,
+            "coefficient degree ({}) does not match propagator degree ({})",
+            coeffs.degree(),
+            self.degree
+        );
+
+        let (r, phi, lambda) = Self::spherical(pos_body_fixed);
+        let leg = LegendreCache::new(self.degree, phi);
+        let (sin_phi, cos_phi) = phi.sin_cos();
+        let (sin_lam, cos_lam) = lambda.sin_cos();
+
+        let mut dv_dr = 0.0;
+        let mut dv_dphi = 0.0;
+        let mut dv_dlambda = 0.0;
+
+
+
+        let q = self.r_ref / r;
+        let mut rn = 1.0;
+        for n in 0..=coeffs.degree() {
+            let (mut sin_ml, mut cos_ml) = (0.0_f64, 1.0_f64);
+            for m in 0..=n {
+                let cs = coeffs.get_c(n, m) * cos_ml + coeffs.get_s(n, m) * sin_ml;
+                let cs_dl = -coeffs.get_c(n, m) * sin_ml + coeffs.get_s(n, m) * cos_ml;
+
+                dv_dr += (n as f64 + 1.0) * rn * leg.p[n][m] * cs;
+                dv_dphi += rn * leg.dp[n][m] * cs;
+                dv_dlambda += rn * leg.p[n][m] * (m as f64) * cs_dl;
+
+                (sin_ml, cos_ml) = (
+                    sin_ml * cos_lam + cos_ml * sin_lam,
+                    cos_ml * cos_lam - sin_ml * sin_lam,
+                );
+            }
+            rn *= q;
+        }
+
+        let dv_dr = -mu / (r * r) * dv_dr;
+        let dv_dphi = mu / r * dv_dphi;
+        let dv_dlambda = mu / r * dv_dlambda;
+
+        // Spherical -> local components
+        let a_r = dv_dr;
+        let a_phi = dv_dphi / r;
+
+        // Note: singular at the poles (cos_phi -> 0)
+        let a_lambda = dv_dlambda / (r * cos_phi);
+
+        let ax = (a_r * cos_phi - a_phi * sin_phi) * cos_lam - a_lambda * sin_lam;
+        let ay = (a_r * cos_phi - a_phi * sin_phi) * sin_lam + a_lambda * cos_lam;
+        let az = a_r * sin_phi + a_phi * cos_phi;
+
+
+        [ax, ay, az].into()
+    }
+
     pub fn acceleration_and_gradient(
         &self,
         pos_body_fixed: SVector<f64, 3>,
